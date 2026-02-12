@@ -10,7 +10,7 @@ A CLI tool that monitors subjects (games, TV shows, software, events) for releas
   - `question` - Track answers to questions (e.g., "Who is the next James Bond?")
   - `recurring` - Track recurring events (e.g., Apple keynotes, E3)
 - **Smart Notifications**: Only notifies when there's actual news (date announced, changed, confirmed)
-- **Email Delivery**: SMTP-based notifications with optional digest mode
+- **Multiple Notification Methods**: Email (SMTP) or Pushover push notifications
 - **AI-Assisted Setup**: Intelligent subject identification when adding new items
 - **Cron-Friendly**: Designed for scheduled background execution
 
@@ -47,8 +47,8 @@ headsup subjects add
 # Run a check
 headsup check
 
-# Send a test email
-headsup test-email
+# Send a test notification
+headsup test-notify
 ```
 
 ## Usage
@@ -66,7 +66,7 @@ Commands:
   state       Manage state
   history     View notification history
   init        Initialize config and state files
-  test-email  Send a test email to verify SMTP configuration
+  test-notify Send a test notification to verify configuration
   help        Print help information
 
 Options:
@@ -144,6 +144,12 @@ Located at:
 ### Example Configuration
 
 ```toml
+# Notification method: "email" (default) or "pushover"
+notification_method = "email"
+
+# Backend: "claude" (default) or "perplexity"
+backend = "claude"
+
 [email]
 to = "your@email.com"
 from = "headsup@yourdomain.com"
@@ -154,6 +160,13 @@ smtp_username = "user"
 smtp_password_command = "op read 'op://Private/SMTP/password'"
 smtp_timeout_seconds = 30
 digest_mode = false
+
+# Alternative: Pushover notifications
+[pushover]
+user_key = "your-pushover-user-key"
+api_token_command = "op read 'op://Private/Pushover/token'"
+device = ""  # optional: specific device name
+priority = 0  # -2 to 2 (lowest to emergency)
 
 [claude]
 command = "claude"
@@ -284,10 +297,10 @@ which claude
 claude --version
 ```
 
-### SMTP connection failed
-Test your SMTP settings:
+### Notification delivery failed
+Test your notification settings:
 ```bash
-headsup test-email
+headsup test-notify
 ```
 
 ### Subject keeps failing
