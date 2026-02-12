@@ -86,8 +86,8 @@ pub fn save_config_to(config: &Config, path: &PathBuf) -> Result<()> {
     Ok(())
 }
 
-/// Execute the password command and return the password
-pub fn get_smtp_password(command: &str) -> Result<String> {
+/// Execute a command and return the output (for secrets retrieval)
+pub fn execute_secret_command(command: &str, description: &str) -> Result<String> {
     let output = if cfg!(target_os = "windows") {
         Command::new("cmd")
             .args(["/C", command])
@@ -101,27 +101,39 @@ pub fn get_smtp_password(command: &str) -> Result<String> {
     match output {
         Ok(output) => {
             if output.status.success() {
-                let password = String::from_utf8_lossy(&output.stdout)
+                let secret = String::from_utf8_lossy(&output.stdout)
                     .trim()
                     .to_string();
-                if password.is_empty() {
-                    Err(HeadsupError::PasswordCommand("Password command returned empty output".to_string()))
+                if secret.is_empty() {
+                    Err(HeadsupError::PasswordCommand(format!("{} command returned empty output", description)))
                 } else {
-                    Ok(password)
+                    Ok(secret)
                 }
             } else {
                 let stderr = String::from_utf8_lossy(&output.stderr);
                 Err(HeadsupError::PasswordCommand(format!(
-                    "Password command failed: {}",
+                    "{} command failed: {}",
+                    description,
                     stderr.trim()
                 )))
             }
         }
         Err(e) => Err(HeadsupError::PasswordCommand(format!(
-            "Failed to execute password command: {}",
+            "Failed to execute {} command: {}",
+            description,
             e
         ))),
     }
+}
+
+/// Execute the password command and return the password
+pub fn get_smtp_password(command: &str) -> Result<String> {
+    execute_secret_command(command, "Password")
+}
+
+/// Execute the API token command and return the token
+pub fn get_pushover_token(command: &str) -> Result<String> {
+    execute_secret_command(command, "Pushover API token")
 }
 
 /// Create default config with placeholder values
@@ -135,6 +147,9 @@ pub fn redact_config(config: &Config) -> Config {
     let mut redacted = config.clone();
     if redacted.email.smtp_password_command.is_some() {
         redacted.email.smtp_password_command = Some("[REDACTED]".to_string());
+    }
+    if !redacted.pushover.api_token_command.is_empty() {
+        redacted.pushover.api_token_command = "[REDACTED]".to_string();
     }
     redacted
 }

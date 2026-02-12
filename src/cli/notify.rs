@@ -1,6 +1,7 @@
-use crate::config::{self, Config};
+use crate::config::{self, Config, NotificationMethod};
 use crate::email::{self, build_digest_email, EmailContent};
 use crate::error::{ExitStatus, Result};
+use crate::pushover;
 use crate::state::{self, PendingNotification};
 use crate::ui;
 
@@ -71,8 +72,15 @@ pub fn run_notify(dry_run: bool, digest: bool) -> Result<ExitStatus> {
 
 fn send_digest(config: &Config, notifications: &[PendingNotification]) -> Result<usize> {
     let content = build_digest_email(notifications, &config.subjects);
-    email::send_email(&config.email, &content)?;
+    send_content(config, &content)?;
     Ok(1)
+}
+
+fn send_content(config: &Config, content: &EmailContent) -> Result<()> {
+    match config.notification_method {
+        NotificationMethod::Email => email::send_email(&config.email, content),
+        NotificationMethod::Pushover => pushover::send_pushover(&config.pushover, content),
+    }
 }
 
 fn send_individual(config: &Config, notifications: &[PendingNotification]) -> Result<usize> {
@@ -95,7 +103,7 @@ fn send_individual(config: &Config, notifications: &[PendingNotification]) -> Re
             ),
         };
 
-        email::send_email(&config.email, &content)?;
+        send_content(config, &content)?;
         sent += 1;
     }
 

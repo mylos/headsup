@@ -4,6 +4,7 @@ mod config;
 mod email;
 mod error;
 mod perplexity;
+mod pushover;
 mod state;
 mod ui;
 
@@ -84,8 +85,8 @@ async fn run_command(cli: Cli) -> Result<ExitStatus, HeadsupError> {
             Ok(ExitStatus::Success)
         }
 
-        Some(Commands::TestEmail) => {
-            run_test_email()?;
+        Some(Commands::TestNotify) => {
+            run_test_notification()?;
             Ok(ExitStatus::Success)
         }
 
@@ -107,16 +108,29 @@ async fn run_command(cli: Cli) -> Result<ExitStatus, HeadsupError> {
     }
 }
 
-fn run_test_email() -> Result<(), HeadsupError> {
-    let config = config::load_config()?;
+fn run_test_notification() -> Result<(), HeadsupError> {
+    let cfg = config::load_config()?;
 
-    ui::print_info("Validating email configuration...");
-    email::validate_email_config(&config.email)?;
+    match cfg.notification_method {
+        config::NotificationMethod::Email => {
+            ui::print_info("Validating email configuration...");
+            email::validate_email_config(&cfg.email)?;
 
-    ui::print_info("Sending test email...");
-    email::send_test_email(&config.email)?;
+            ui::print_info("Sending test email...");
+            email::send_test_email(&cfg.email)?;
 
-    ui::print_success(&format!("Test email sent to {}", config.email.to));
+            ui::print_success(&format!("Test email sent to {}", cfg.email.to));
+        }
+        config::NotificationMethod::Pushover => {
+            ui::print_info("Validating Pushover configuration...");
+            pushover::validate_pushover_config(&cfg.pushover)?;
+
+            ui::print_info("Sending test Pushover notification...");
+            pushover::send_test_pushover(&cfg.pushover)?;
+
+            ui::print_success("Test Pushover notification sent");
+        }
+    }
     Ok(())
 }
 

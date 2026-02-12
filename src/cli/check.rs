@@ -1,8 +1,9 @@
 use crate::claude::{self, ClaudeResponse, QuestionResponse, RecurringResponse, ReleaseResponse};
-use crate::config::{self, Backend, Config, Subject, SubjectType};
+use crate::config::{self, Backend, Config, NotificationMethod, Subject, SubjectType};
 use crate::email::{self, build_question_email, build_recurring_email, build_release_email};
 use crate::error::{ExitStatus, HeadsupError, Result};
 use crate::perplexity;
+use crate::pushover;
 use crate::state::{
     self, Confidence, DatePrecision, HistoryEntry, PendingNotification, QuestionState,
     RecurringState, ReleaseState, ReleaseStatus, State, SubjectState,
@@ -421,7 +422,10 @@ fn send_notification(
         }
     };
 
-    email::send_email(&config.email, &content)
+    match config.notification_method {
+        NotificationMethod::Email => email::send_email(&config.email, &content),
+        NotificationMethod::Pushover => pushover::send_pushover(&config.pushover, &content),
+    }
 }
 
 fn add_pending_notification(subject: &Subject, response: &ClaudeResponse, state: &mut State) {

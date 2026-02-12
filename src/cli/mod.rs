@@ -120,8 +120,9 @@ pub enum Commands {
         email: Option<String>,
     },
 
-    /// Send a test email to verify SMTP configuration
-    TestEmail,
+    /// Send a test notification to verify configuration
+    #[command(alias = "test-email")]
+    TestNotify,
 }
 
 #[derive(Subcommand)]

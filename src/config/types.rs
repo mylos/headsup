@@ -3,7 +3,11 @@ use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Config {
+    #[serde(default)]
+    pub notification_method: NotificationMethod,
     pub email: EmailConfig,
+    #[serde(default)]
+    pub pushover: PushoverConfig,
     #[serde(default)]
     pub backend: Backend,
     #[serde(default)]
@@ -21,6 +25,14 @@ pub enum Backend {
     #[default]
     Claude,
     Perplexity,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum NotificationMethod {
+    #[default]
+    Email,
+    Pushover,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -54,6 +66,22 @@ fn default_smtp_port() -> u16 {
 
 fn default_smtp_timeout() -> u64 {
     30
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct PushoverConfig {
+    /// Pushover user key
+    #[serde(default)]
+    pub user_key: String,
+    /// Command to execute to retrieve the Pushover API token
+    #[serde(default)]
+    pub api_token_command: String,
+    /// Optional device name to send to
+    #[serde(default)]
+    pub device: Option<String>,
+    /// Message priority (-2 to 2, default 0)
+    #[serde(default)]
+    pub priority: i8,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -281,6 +309,7 @@ impl Config {
     /// Create a default config with placeholder values
     pub fn default_with_email(email: &str) -> Self {
         Config {
+            notification_method: NotificationMethod::Email,
             email: EmailConfig {
                 to: email.to_string(),
                 from: format!("radar@{}", email.split('@').nth(1).unwrap_or("example.com")),
@@ -292,6 +321,7 @@ impl Config {
                 smtp_timeout_seconds: 30,
                 digest_mode: false,
             },
+            pushover: PushoverConfig::default(),
             backend: Backend::Claude,
             claude: ClaudeConfig {
                 command: "claude".to_string(),
@@ -368,12 +398,24 @@ impl Config {
         let mut warnings = Vec::new();
         let mut errors = Vec::new();
 
-        // Validate email config
-        if self.email.to.is_empty() {
-            errors.push("Email 'to' address is required".to_string());
-        }
-        if self.email.smtp_host.is_empty() {
-            errors.push("SMTP host is required".to_string());
+        // Validate notification config based on method
+        match self.notification_method {
+            NotificationMethod::Email => {
+                if self.email.to.is_empty() {
+                    errors.push("Email 'to' address is required".to_string());
+                }
+                if self.email.smtp_host.is_empty() {
+                    errors.push("SMTP host is required".to_string());
+                }
+            }
+            NotificationMethod::Pushover => {
+                if self.pushover.user_key.is_empty() {
+                    errors.push("Pushover user_key is required".to_string());
+                }
+                if self.pushover.api_token_command.is_empty() {
+                    errors.push("Pushover api_token_command is required".to_string());
+                }
+            }
         }
 
         // Validate subjects
